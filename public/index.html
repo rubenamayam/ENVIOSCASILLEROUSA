@@ -94,8 +94,18 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.7} }
 .guia-detalle { border-top: 1px solid var(--gris2); padding: 16px; display: none; }
 .guia-detalle.visible { display: block; }
-.progress-bar { width: 100%; height: 5px; background: var(--gris2); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
-.progress-fill { height: 100%; background: var(--azul); border-radius: 3px; transition: width 0.4s; }
+/* BARRA DE ETAPAS */
+.etapas-barra { width: 100%; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+.etapas-track { display: flex; align-items: center; min-width: 480px; }
+.etapa-step { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; }
+.etapa-icono { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; border: 2px solid var(--gris2); background: white; z-index: 1; transition: all 0.3s; }
+.etapa-icono.completada { background: var(--verde-light); border-color: var(--verde); }
+.etapa-icono.activa { background: var(--azul-light); border-color: var(--azul); box-shadow: 0 0 0 3px rgba(21,96,189,0.2); }
+.etapa-nombre { font-size: 9px; color: var(--texto2); margin-top: 4px; text-align: center; max-width: 52px; line-height: 1.2; }
+.etapa-nombre.completada { color: var(--verde); }
+.etapa-nombre.activa { color: var(--azul); font-weight: 700; }
+.etapa-linea { flex: 1; height: 2px; background: var(--gris2); margin: 0 -1px; margin-bottom: 18px; transition: background 0.3s; }
+.etapa-linea.completada { background: var(--verde); }
 .detalle-actions { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
 .btn-sm { background: white; color: var(--texto); border: 1px solid var(--gris2); border-radius: 7px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 5px; transition: background 0.15s; white-space: nowrap; }
 .btn-sm:hover { background: var(--gris); }
@@ -559,6 +569,48 @@ function renderTodo() {
   }).join('');
 }
 
+const ETAPAS = [
+  { icono: '🏭', nombre: 'Atlanta', keywords: ['crear guia','guia creado','guia creado/a'] },
+  { icono: '✈️', nombre: 'Miami', keywords: ['aeropuerto miami','guia ingresada a guia aerea'] },
+  { icono: '🛬', nombre: 'Bogotá', keywords: ['aeropuerto bogota','en aeropuerto bogota','turno de espera'] },
+  { icono: '🛃', nombre: 'Aduana', keywords: ['ingreso bodega bogota','bodega bogota'] },
+  { icono: '📦', nombre: 'Coor. Origen', keywords: ['en terminal origen','terminal origen','recibido por coordinadora'] },
+  { icono: '🏢', nombre: 'Coor. Destino', keywords: ['en terminal destino','terminal destino'] },
+  { icono: '🚚', nombre: 'Reparto', keywords: ['en reparto'] },
+  { icono: '✅', nombre: 'Entregado', keywords: ['entregada','guia entregada'] },
+];
+
+function getEtapaActual(items) {
+  if(!items||!items.length) return 0;
+  const textos = items.map(i=>((i._vstDescription||'')+(i._vstDetail||'')).toLowerCase());
+  let etapaActual = 0;
+  for(let e=0; e<ETAPAS.length; e++) {
+    const encontrada = textos.some(t => ETAPAS[e].keywords.some(k=>t.includes(k)));
+    if(encontrada) etapaActual = e;
+  }
+  return etapaActual;
+}
+
+function renderBarraEtapas(g) {
+  const etapaIdx = getEtapaActual(g.items);
+  let html = '<div class="etapas-barra"><div class="etapas-track">';
+  for(let i=0; i<ETAPAS.length; i++) {
+    const completada = i < etapaIdx;
+    const activa = i === etapaIdx;
+    const clsIcono = completada ? 'completada' : activa ? 'activa' : '';
+    const clsNombre = completada ? 'completada' : activa ? 'activa' : '';
+    html += `<div class="etapa-step">
+      <div class="etapa-icono ${clsIcono}">${completada ? '✓' : ETAPAS[i].icono}</div>
+      <div class="etapa-nombre ${clsNombre}">${ETAPAS[i].nombre}</div>
+    </div>`;
+    if(i < ETAPAS.length-1) {
+      html += `<div class="etapa-linea ${completada?'completada':''}"></div>`;
+    }
+  }
+  html += '</div></div>';
+  return html;
+}
+
 function renderGuiaCard(g) {
   const dest=getDestino(g.code);
   const destClass=getDestinoClass(g.code);
@@ -610,7 +662,7 @@ function renderGuiaCard(g) {
       </div>
     </div>
     <div class="guia-detalle" id="det-${g.code}" onclick="event.stopPropagation()">
-      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      ${renderBarraEtapas(g)}
       <div class="detalle-actions">
         <button class="btn-sm azul" id="btn-refresh-${g.code}" onclick="actualizarGuia('${g.code}')">↻ Actualizar</button>
         <button class="btn-sm" onclick="toggleNota('${g.code}')">📝 Nota</button>
